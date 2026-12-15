@@ -199,7 +199,7 @@ These compile ✅ but are missing from [`TELEGRAM-API.md`](TELEGRAM-API.md), whi
 
 ```loom
 state h  = nil from telegram.messages.history(peerId: context.peerId, count: 20, cursor: nil)
-state u  = nil from telegram.messages.unread(peerId: context.peerId, count: 20)
+state u  = nil from telegram.messages.unread(count: 20)          // no peerId: unread(count?, cursor?, folder?, folderId?, includeMuted?)
 state rc = nil from telegram.messages.recent(count: 20)
 state qr = nil from telegram.messages.quickReplies()
 state cp = nil from telegram.contacts.page(count: 20, cursor: nil)
@@ -207,7 +207,7 @@ state br = nil from telegram.bots.recommended(peerId: context.peerId)   // exact
 state ch = nil from telegram.chats.recommendedChannels()
 ```
 
-The compiler checks the number of arguments: a wrong count reports `takes N arguments`. Argument labels are not verified here, so check the result in a live run.
+The compiler checks the number of arguments (a wrong count reports `takes N arguments`) but **not the labels**: `unread(peerId: …)` compiled although `unread` has no `peerId`. Exact signatures of every function: [`API-SIGNATURES.md`](API-SIGNATURES.md).
 
 📖 Unread messages come from `telegram.messages.unread`, not from filtering recent ones. Starters in the guide also use these:
 - `telegram.chats.lastMessages(peerId:, count:)`;

@@ -5,7 +5,7 @@ Loom — язык и UI-фреймворк Telegram для macOS (предста
 ## Порядок работы
 
 1. Перед тем как писать Loom-код, прочитать `docs/CHEATSHEET.md` и `docs/PLATFORM.md` (точки встраивания, права, `telegram.write.*`, лимиты). Официальная документация: `sh tools/extract_official_docs.sh` → `docs/official/` (не в git).
-2. Если чего-то нет в шпаргалке, искать по демо: `grep -rn "Segments\|Chart(" docs/`.
+2. Есть ли функция и что она принимает: `docs/API-SIGNATURES.md` (сгенерирован из ответов компилятора). Новые имена проверять `tools/scan_api.py`. Как функцию вызывают демо — искать по демо: `grep -rn "Segments\|Chart(" docs/`.
 3. Не выдумывать API. Если конструкции нет в демо, так и сказать и пометить код как непроверенный.
 4. Перед отправкой кода прогнать `python3 tools/check_brackets.py <файл>` и `python3 tools/check_api.py <файл>`. Вторая проверка ищет функции, модификаторы и вызовы API, которых нет ни в одном демо и ни в проверенном коде.
 5. Проект отдавать целиком: `plugin.json`, `documents/main.loom`, `tests/main.mock.json`, `tests/main.test.loom`. Настоящий формат `plugin.json` — в шпаргалке, раздел «Подтверждено через MCP Loom Developer»; образец — `examples/chat-wrapped/plugin.json`.

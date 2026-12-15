@@ -1,0 +1,3 @@
+// Общий модуль: проверка import из ./lib/ в дополнении.
+let probeName = "Пилот-проба"
+func short(text) = count(text ?? "") > 300 ? "…" + "\(count(text))" + " симв." : (text ?? "—")

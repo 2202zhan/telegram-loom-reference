@@ -1,0 +1,15 @@
+// Фон на новое сообщение: что приходит и успевает ли messages.get. Текст сообщения не сохраняем.
+import telegram
+import store
+import plugin
+state context = [:]
+state message = nil from telegram.messages.get(id: context.messageId)
+on invoke(input) {
+    let prev = store.get("probe.msg")
+    store.set("probe.msg", ["n": (prev?.n ?? 0) + 1, "input": input, "context": context])
+    plugin.notify("Пилот-проба: новое сообщение")
+}
+on change(name) {
+    if name == "message" { store.set("probe.msg.read", ["gotMessage": message != nil, "textLength": count(message.text ?? ""), "isIncoming": message.isIncoming, "keys": keys(message ?? [:])]) }
+}
+Text("")

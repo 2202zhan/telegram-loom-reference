@@ -1,0 +1,31 @@
+source|plugin.currentChat()|{peerId, screen: "chat" or "profile"} of what is open in the main area; nil when nothing or hidden. Needs chats.read or messages.read
+source|plugin.grants()|Live list of permission grants currently allowed
+source|plugin.scheduledNotifications()|Live list of this add-on's scheduled local notifications
+source|plugin.recall(key, fallback)|Value kept with plugin.remember
+source|plugin.chromeInsets()|Insets to keep clear of Telegram's floating controls (entries with "header": "plugin")
+action|plugin.notify(text)|Short notice attributed to the add-on (needs notifications)
+action|plugin.setBadge(peerId, label)|Proposes setting or clearing ("") the chatListBadge label of a chat
+action|plugin.cancelNotification(id)|Proposes cancelling a scheduled notification
+action|plugin.openPanel(entry, payload?)|Opens a declared floating or side panel
+action|plugin.openPage(entry, payload?)|Pushes a declared page in place of the chat (direct click or key)
+action|plugin.openModal(entry, payload?)|Presents a declared plugin window (direct click or key)
+action|plugin.overlay(name, payload?)|Signals this add-on's overlays (also from background), max 4/s, payload ≤ 4 KiB
+action|plugin.remember(key, value)|Keeps a small value without asking: 8 keys × 512 bytes
+action|plugin.copyText(text)|Copies up to 16 KiB on a direct click or key
+action|plugin.composeTo(peerId, focus?)|Points Telegram's composer at a visible chat ("" hides it); Telegram sends only what the user types
+action|plugin.passKey()|Inside on key / on fieldKey: leave this key press to the field or the app
+action|plugin.snapshot()|Renders this add-on's view into an image handle for plugin.share (async; exact arguments not checked)
+async|plugin.scheduleNotification(id, at, title, body?)|Proposes a local reminder for confirmation, up to 32 per add-on
+async|plugin.authorizeMuteSchedule(peerIds, startMinute, endMinute)|Saves a quiet-hours policy for visible chats
+async|plugin.confirm(title, message, button?, destructive?)|Asks the user to confirm an attributed action
+async|plugin.request(permission)|Asks for a declared permission (foreground only)
+async|plugin.openChat(peerId, messageId?)|Navigates to a visible chat and message
+async|plugin.openURL(url)|Confirms opening a public http(s) URL or a Telegram link
+async|plugin.share(content)|Opens Telegram's share sheet with {image (snapshot handle), text, url, peer} within 5 s of a click
+async|plugin.pay(link)|Opens Telegram's Stars payment sheet for an invoice of the manifest's bot
+async|network.get(url)|HTTPS GET to a declared network:<host>, bounded UTF-8 response
+source|socket.connect(name, url, format?)|Keeps a wss:// WebSocket open while the view is open (needs socket:<host>); live {state, reason, code, attempt, retryIn, messages (newest 32), last, received}
+action|socket.send(name, value)|Sends a text frame or JSON, ≤ 16 KiB, 30 messages and 128 KiB per second
+action|socket.close(name)|Closes the socket for good (code 1000)
+async|bot.call(name, input?)|Calls an endpoint of the add-on's own Telegram Serverless bot declared in the manifest; Telegram signs the request for the user
+source|time.now(intervalMs)|Current Unix time in fractional seconds, re-emitted every intervalMs (needs `import time`). Round it before passing to telegram.write.*

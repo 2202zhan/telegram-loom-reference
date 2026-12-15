@@ -1,0 +1,7 @@
+state context = [:]
+SettingsScreen {
+    SectionGap()
+    Header(text: "Страница Пилот-пробы").id("title")
+    Card { Text(jsonEncode(context) ?? "").font(size: 12).selectable().padding(h: 14, v: 11).fillWidth().id("ctx") }
+    Footer(text: "Back возвращает в чат.")
+}

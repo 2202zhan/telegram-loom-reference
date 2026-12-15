@@ -1,0 +1,42 @@
+{
+  "author": "telegram-loom-reference",
+  "documents": {
+    "panel": "documents/panel.loom",
+    "strip": "documents/strip.loom",
+    "badge": "documents/badge.loom",
+    "cmd": "documents/cmd.loom",
+    "bgtimer": "documents/bgtimer.loom",
+    "bgmsg": "documents/bgmsg.loom",
+    "bgcall": "documents/bgcall.loom",
+    "widget": "documents/widget.loom",
+    "page": "documents/page.loom"
+  },
+  "extensions": [
+    { "document": "panel", "id": "panel", "point": "chatMenu", "title": "Пилот-проба" },
+    { "document": "panel", "id": "side", "point": "sidePanel", "title": "Пилот-проба справа" },
+    { "document": "strip", "id": "strip", "point": "chatInputAccessory", "title": "Пилот-проба: полоска" },
+    { "document": "badge", "id": "badge", "point": "chatListBadge", "title": "Проба" },
+    { "document": "cmd", "id": "cmd", "point": "command", "title": "Пилот-проба: команда", "trigger": "pprobe" },
+    { "document": "bgtimer", "id": "tick", "point": "timer", "title": "Пилот-проба: таймер", "interval": 60 },
+    { "document": "bgmsg", "id": "inc", "point": "newMessage", "title": "Пилот-проба: новые сообщения" },
+    { "document": "bgcall", "id": "callx", "point": "call", "title": "Пилот-проба: звонки" },
+    { "document": "widget", "id": "wid", "point": "widget", "title": "Пилот-проба" },
+    { "document": "page", "id": "pg", "point": "page", "title": "Пилот-проба: страница" }
+  ],
+  "format": 1,
+  "id": "dev.pilot-probe",
+  "minimumEngineVersion": "1.0.0",
+  "name": "Пилот-проба",
+  "permissions": [
+    { "id": "messages.read", "required": true, "reason": "Проверка: что видят фоновые части при новых сообщениях." },
+    { "id": "chats.read", "required": true, "reason": "Проверка: список чатов и непрочитанное." },
+    { "id": "store", "required": true, "reason": "Проверка: общее ли хранилище у частей дополнения." },
+    { "id": "notifications", "required": true, "reason": "Проверка: уведомления из фона." },
+    { "id": "calls.read", "required": false, "reason": "Проверка: что приходит при звонке." },
+    { "id": "messages.write", "required": false, "reason": "Проверка: отложенное сообщение, только после вашего подтверждения." },
+    { "id": "chats.write", "required": false, "reason": "Проверка: отключить звук чата на час, только после вашего подтверждения." },
+    { "id": "drafts.write", "required": false, "reason": "Проверка: черновик, только после вашего подтверждения." },
+    { "id": "ui.page", "required": false, "reason": "Проверка: открыть страницу из панели." }
+  ],
+  "version": "1.0.0"
+}

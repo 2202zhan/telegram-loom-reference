@@ -1,0 +1,130 @@
+// Пульт разведки: показывает, что записали в store фоновые и другие части дополнения.
+import telegram
+import store
+import time
+import plugin
+import util from "./lib/util.loom"
+
+state context = [:]
+state now = 0 from time.now(1000)
+state ev = nil from telegram.events.onNewMessage(filter: "all", peerId: context.peerId)
+state summary = nil from telegram.chats.unreadSummary()
+state sTimer = nil from store.watch("probe.timer", nil)
+state sTimerRead = nil from store.watch("probe.timer.read", nil)
+state sMsg = nil from store.watch("probe.msg", nil)
+state sMsgRead = nil from store.watch("probe.msg.read", nil)
+state sCall = nil from store.watch("probe.call", nil)
+state sCmd = nil from store.watch("probe.cmd", nil)
+state sStrip = nil from store.watch("probe.strip", nil)
+state sBadge = nil from store.watch("probe.badge", nil)
+state current = nil from plugin.currentChat()
+state scheduled = nil from plugin.scheduledNotifications()
+state status = ""
+state raw = ""
+
+on open(id) {
+    if id == "mark" { store.set("probe.panel", ["at": now, "point": context.point ?? ""]) ; status = "записал probe.panel" }
+    else if id == "draft" { emit("draft") }
+    else if id == "sched" { emit("sched") }
+    else if id == "mute" { emit("mute") }
+    else if id == "page" { plugin.openPage("pg", "привет из панели") }
+    else if id == "notify" { plugin.notify("Пилот-проба: уведомление из панели") }
+    else if id == "badge" { plugin.setBadge(context.peerId, "Проба"); status = "предложил метку" }
+    else if id == "unbadge" { plugin.setBadge(context.peerId, ""); status = "предложил убрать метку" }
+    else if id == "remind" { emit("remind") }
+}
+on draft() {
+    try { let r = await telegram.write.saveDraft(context.peerId, "Черновик от Пилот-пробы"); status = r.status ?? "?"; raw = jsonEncode(r) ?? "" }
+    catch err { status = "ошибка " + (err.code ?? "?"); raw = jsonEncode(err) ?? "" }
+}
+on sched() {
+    try { let r = await telegram.write.scheduleMessage(context.peerId, "Отложенное от Пилот-пробы", round(now) + 3600); status = r.status ?? "?"; raw = jsonEncode(r) ?? "" }
+    catch err { status = "ошибка " + (err.code ?? "?"); raw = jsonEncode(err) ?? "" }
+}
+on remind() {
+    try { let r = await plugin.scheduleNotification("probe-1", round(now) + 120, "Пилот-проба", "Напоминание через 2 минуты"); status = "напоминание"; raw = jsonEncode(r) ?? "" }
+    catch err { status = "ошибка " + (err.code ?? "?"); raw = jsonEncode(err) ?? "" }
+}
+on mute() {
+    try { let r = await telegram.write.mute(context.peerId, 3600); status = r.status ?? "?"; raw = jsonEncode(r) ?? "" }
+    catch err { status = "ошибка " + (err.code ?? "?"); raw = jsonEncode(err) ?? "" }
+}
+
+component Probe(title = "", value = "", id = "") {
+    VStack(spacing: 2, alignment: .leading) {
+        Text(title).font(size: 12, weight: .semibold).color(.secondary)
+        Text(value).font(size: 11).color(.text).selectable().lineLimit(8)
+    }.padding(h: 14, v: 8).fillWidth().id(id)
+}
+
+Screen {
+    ScrollView {
+        VStack(spacing: 0, alignment: .leading) {
+            SectionGap()
+            Header(text: util.probeName + " · " + (context.point ?? "?")).id("title")
+            Card {
+                Probe(title: "1. context этой панели", value: jsonEncode(context) ?? "", id: "ctx")
+                RowSeparator()
+                Probe(title: "2. time.now", value: "\(now)", id: "now")
+            }
+            SectionGap()
+            Header(text: "Что записали другие части (store)")
+            Card {
+                Probe(title: "timer: запуски", value: jsonEncode(sTimer) ?? "нет", id: "timer")
+                RowSeparator()
+                Probe(title: "timer: чтение telegram в фоне", value: jsonEncode(sTimerRead) ?? "нет", id: "timerRead")
+                RowSeparator()
+                Probe(title: "newMessage: input и context", value: util.short(jsonEncode(sMsg)), id: "msg")
+                RowSeparator()
+                Probe(title: "newMessage: messages.get в фоне", value: jsonEncode(sMsgRead) ?? "нет", id: "msgRead")
+                RowSeparator()
+                Probe(title: "call", value: util.short(jsonEncode(sCall)), id: "call")
+                RowSeparator()
+                Probe(title: "/pprobe команда", value: util.short(jsonEncode(sCmd)), id: "cmd")
+                RowSeparator()
+                Probe(title: "полоска над вводом", value: util.short(jsonEncode(sStrip)), id: "strip")
+                RowSeparator()
+                Probe(title: "метка в списке чатов", value: util.short(jsonEncode(sBadge)), id: "badge")
+            }
+            SectionGap()
+            Header(text: "Живые данные")
+            Card {
+                Probe(title: "events.onNewMessage (этот чат)", value: util.short(jsonEncode(ev)), id: "ev")
+                RowSeparator()
+                Probe(title: "chats.unreadSummary", value: util.short(jsonEncode(summary)), id: "sum")
+                RowSeparator()
+                Probe(title: "plugin.currentChat", value: util.short(jsonEncode(current)), id: "cur")
+                RowSeparator()
+                Probe(title: "plugin.scheduledNotifications", value: util.short(jsonEncode(scheduled)), id: "sched")
+            }
+            SectionGap()
+            Header(text: "Действия")
+            Card {
+                ActionRow(title: "Записать probe.panel в store", id: "mark")
+                RowSeparator()
+                ActionRow(title: "Уведомление из панели", id: "notify")
+                RowSeparator()
+                ActionRow(title: "Открыть страницу", id: "page")
+                RowSeparator()
+                ActionRow(title: "Черновик в этот чат (с подтверждением)", id: "draft")
+                RowSeparator()
+                ActionRow(title: "Отложенное через 1 ч (с подтверждением)", id: "sched")
+                RowSeparator()
+                ActionRow(title: "Без звука на 1 ч (с подтверждением)", id: "mute")
+                RowSeparator()
+                ActionRow(title: "Метка «Проба» этому чату", id: "badge")
+                RowSeparator()
+                ActionRow(title: "Убрать метку", id: "unbadge")
+                RowSeparator()
+                ActionRow(title: "Напомнить через 2 минуты", id: "remind")
+            }
+            if status != "" {
+                SectionGap()
+                Card {
+                    Probe(title: "Результат: " + status, value: raw, id: "result")
+                }
+            }
+            SectionGap()
+        }
+    }
+}

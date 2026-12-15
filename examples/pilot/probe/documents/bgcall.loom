@@ -1,0 +1,9 @@
+// Фон на звонок: что приходит.
+import store
+import plugin
+state context = [:]
+on invoke(input) {
+    store.set("probe.call", ["input": input, "context": context])
+    plugin.notify("Пилот-проба: звонок")
+}
+Text("")

@@ -1,0 +1,9 @@
+// /pprobe аргументы: что приходит в команду.
+import store
+state context = [:]
+on invoke(input) { store.set("probe.cmd", ["input": input, "context": context]) }
+Screen {
+    SectionGap()
+    Header(text: "Команда /pprobe").id("title")
+    Card { Text(jsonEncode(context) ?? "").font(size: 11).selectable().padding(h: 14, v: 10).fillWidth().id("ctx") }
+}

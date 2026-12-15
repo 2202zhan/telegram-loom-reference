@@ -1,0 +1,9 @@
+// Метка в списке чатов: когда вызывается и с каким context.
+import store
+state context = [:]
+on invoke(input) { store.set("probe.badge", ["input": input, "context": context]) }
+Screen {
+    SectionGap()
+    Header(text: "Метка: context").id("title")
+    Card { Text(jsonEncode(context) ?? "").font(size: 11).selectable().padding(h: 14, v: 10).fillWidth().id("ctx") }
+}

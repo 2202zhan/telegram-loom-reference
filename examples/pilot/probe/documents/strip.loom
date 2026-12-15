@@ -1,0 +1,9 @@
+// Полоска над полем ввода: context (inputPrefix?) и как выглядит.
+import store
+state context = [:]
+on open(id) { if id == "chip" { store.set("probe.strip", ["context": context]) } }
+HStack(spacing: 8) {
+    Text("Проба: " + (jsonEncode(context) ?? "")).font(size: 10).color(.secondary).lineLimit(2).id("ctx")
+    Spacer()
+    Button("Записать") { store.set("probe.strip", ["context": context]) }.id("chip")
+}.padding(h: 10, v: 6).fillWidth()

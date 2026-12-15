@@ -1,0 +1,18 @@
+// Фон по таймеру: считает запуски, проверяет, видит ли store панели и читает ли telegram.*.
+import telegram
+import store
+import time
+import plugin
+state context = [:]
+state now = 0 from time.now(1000)
+state unread = nil from telegram.chats.unreadPeerIds(folder: "root")
+on invoke(input) {
+    let prev = store.get("probe.timer")
+    let runs = (prev?.runs ?? 0) + 1
+    store.set("probe.timer", ["runs": runs, "now": now, "sawPanel": store.get("probe.panel"), "input": input, "context": context])
+    plugin.notify("Пилот-проба: таймер, запуск \(runs)")
+}
+on change(name) {
+    if name == "unread" { store.set("probe.timer.read", ["unreadChats": count(unread ?? []), "now": now]) }
+}
+Text("")
