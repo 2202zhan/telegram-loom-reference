@@ -9,9 +9,11 @@
 ## Start here
 
 1. Open Loom Developer: Telegram for macOS → Settings → General → **Loom Developer**.
-2. Read [`docs/CHEATSHEET.md`](docs/CHEATSHEET.md) (syntax, built-ins, layout, charts, games, the Telegram API patterns).
-3. To check whether a `telegram.*` method exists, look it up in [`docs/TELEGRAM-API.md`](docs/TELEGRAM-API.md) (210 methods, generated from the demos).
-4. Start from a working plugin: [`examples/chat-wrapped/`](examples/chat-wrapped) is a full project verified in a live chat.
+2. Read [`docs/PLATFORM.md`](docs/PLATFORM.md): all 24 places an add-on can appear, every permission, **writing to Telegram** (`telegram.write.*`: send, reply, react, pin, schedule… with the user's approval), network, notifications, limits.
+3. Run `sh tools/extract_official_docs.sh`: the **complete official Loom docs** ship inside Telegram.app (31 topics, recipes, Telegram's components and design rules); the script copies them to `docs/official/` on your Mac.
+4. Read [`docs/CHEATSHEET.md`](docs/CHEATSHEET.md) (syntax, built-ins, layout, charts, games, the Telegram API patterns).
+5. To check whether a `telegram.*` method exists, look it up in [`docs/TELEGRAM-API.md`](docs/TELEGRAM-API.md) (210 methods, generated from the demos).
+6. Start from a working plugin: [`examples/chat-wrapped/`](examples/chat-wrapped) is a full project verified in a live chat.
 
 ### Let an AI assistant build with you
 
@@ -31,7 +33,7 @@ Each one cost us a failed run. Details and more in the cheatsheet, section *«П
 |---|---|
 | `plugin.json` | Real format: `documents`, `extensions[{document, id, point, title}]`, `format: 1`, `permissions[{id, required, reason}]`. A `chatMenu` extension opens its own panel; adding `floatingPanel` too gives two identical menu items. |
 | `context` | From the chat menu: `{peerId, point: "chatMenu"}`. Run with ▶: no `peerId`. |
-| Rate limit | About **6 quick `telegram.*` requests in a row**, then `nil` or silence. Pace requests (~2 s) and retry after ~15 s. |
+| Rate limit | About **6 quick `telegram.*` requests in a row**, then `nil` or silence. Pace requests (~2 s) and retry after ~15 s. Telegram's guide: **4 reads at a time per view**. |
 | Too many sources | ~16 `state … from …` sources in one document: some never start. Use one source and change its arguments step by step. |
 | Live sources | `messages.inRange` can deliver the same response again. Accept each step once (compare `page.from`). |
 | Restarting a source | Only a changed argument restarts it; assigning `"__loading__"` is not enough. |
@@ -45,6 +47,8 @@ Each one cost us a failed run. Details and more in the cheatsheet, section *«П
 
 | Path | Contents |
 |---|---|
+| [`docs/PLATFORM.md`](docs/PLATFORM.md) | Extension points, permissions, `telegram.write.*`, other add-on libraries, limits, overriding Telegram's own screens |
+| `docs/official/` | Not in git: run `tools/extract_official_docs.sh` to copy the official docs from your Telegram.app |
 | [`docs/CHEATSHEET.md`](docs/CHEATSHEET.md) | Syntax and API cheatsheet, with what is confirmed and what is a guess |
 | [`docs/TELEGRAM-API.md`](docs/TELEGRAM-API.md) | Generated index of `telegram.*` and `inbox.*` methods: arguments, live/once, which demo uses it |
 | [`docs/basics/`](docs/basics) | Official demos: layout, text, controls, charts, visuals, motion, media, state, storage, async |
@@ -53,7 +57,7 @@ Each one cost us a failed run. Details and more in the cheatsheet, section *«П
 | [`docs/games/`](docs/games) | 2D physics (`p2d`) and 3D (`g3d`) demos |
 | [`docs/templates/`](docs/templates) | Official project templates |
 | [`examples/`](examples) | Community plugins with their status (verified / not run yet) |
-| [`tools/`](tools) | `check_brackets.py`, `check_api.py` (flags names not seen in any demo or verified code), `gen_telegram_api.py` |
+| [`tools/`](tools) | `check_brackets.py`, `check_api.py` (flags names not seen in any demo or verified code), `gen_telegram_api.py`, `extract_official_docs.sh` |
 
 ## Contributing
 

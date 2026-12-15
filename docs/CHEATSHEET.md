@@ -287,10 +287,12 @@ Errors, Journal, Access, State (живое редактирование слот
 - Режим доступа проекта (меню рядом с названием, **User** / Full): в режиме User права нужно подтвердить. После «Плагины сейчас недоступны» помогает повторный ▶.
 - Работает: `reduce` со словарём в аккумуляторе, `acc = acc + list`, `let` внутри `on change`, `map(list, (m, i) => … list[i - 1] …)`, пагинация через `cursor` + `page = "__loading__"` в `on change`.
 
+## Платформа дополнений: см. `docs/PLATFORM.md`
+
+Все 24 точки встраивания, все права, запись в Telegram через `telegram.write.*` (с подтверждением пользователя), `network.get`, `plugin.notify`, лимиты (4 чтения одновременно на вид), переопределение экранов самого Telegram. Полная официальная документация: `sh tools/extract_official_docs.sh` → `docs/official/`.
+
 ## Неизвестно / проверить
 
-- Полный API `telegram.*` и `inbox.*`: какие ещё методы, кроме `chats.lastMessages`, `messages.recent`, `messages.search`; есть ли потолок на `count`
 - Как подписи `on key` и `on tap` работают внутри плагина-панели, а не только в превью демо
-- Формат `plugin.json` в виде JSON
-- Что ещё лежит в `context` (кроме `peerId`)
-- Как Widget / Bubble / Watcher получают данные
+- Реальное поведение `telegram.write.*` в живом аккаунте: вид листа подтверждения, `status`, `undoToken`
+- Метки аргументов новых функций чтения (`messages.history`, `unread`, `contacts.page`): компилятор проверяет только их число
