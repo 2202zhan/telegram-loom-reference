@@ -1,4 +1,4 @@
-# loom-pum — unofficial Telegram Loom reference
+# telegram-loom-reference — unofficial Telegram Loom reference
 
 **Loom** is the language and UI framework behind Telegram for macOS (announced December 2026). You write add-ons in it: floating panels, chat-menu actions, widgets, games. There is no public documentation yet. This repo collects what we know: the official demos from the in-app editor, a cheatsheet, a generated API index, working plugins, and rules **confirmed against the real compiler and live Telegram**.
 
