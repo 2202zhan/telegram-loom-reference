@@ -103,6 +103,58 @@ The rules:
 - The result has `status` (for example `"executed"`), `ok` and sometimes `undoToken`. `await telegram.write.undo(token)` proposes the undo, which also needs approval.
 - `forward` exists, but the app currently declines it because it cannot verify the exact preview.
 
+🟢 **Live, `telegram.write.reply` (2026-12-15).** Telegram showed its own sheet:
+- the title «Send Reply» with the add-on name and the permission (`messages.write`);
+- *Action preview* with the text;
+- the rows Plugin (name and id), Permission, Chat, Reply to (message id) and Delivery: Normal;
+- the line *«This action is recorded in the journal and can be undone within 5 minutes»*;
+- the buttons **Approve & Run** and ✕.
+
+After approval the reply was sent, and `await` returned:
+
+```json
+{
+  "confirmed": true, "ok": true, "status": "executed", "errorCode": null,
+  "operation": "telegram.write.reply", "journalId": "wj:5",
+  "result": {"messageIds": ["message:0:123456789:1:2"], "peerId": "peer:0:123456789",
+             "replyToMessageId": "message:0:123456789:0:7"},
+  "undoable": true, "undoToken": "undo:5:0A1B2C3D"
+}
+```
+
+So:
+- read `res.status`, `res.ok` and `res.undoToken`;
+- the new message ids are in `res.result.messageIds`;
+- undo is possible for 5 minutes.
+
+`await telegram.write.undo(res.undoToken)` returned:
+
+```json
+{
+  "confirmed": true, "ok": true, "status": "undone", "errorCode": null,
+  "operation": "telegram.write.undo", "journalId": "wj:7",
+  "result": {"reverted": "telegram.write.reply"},
+  "undoable": false, "undoToken": null
+}
+```
+
+Every write gets a new id in a journal (`wj:<n>`), including the undo itself.
+
+The undo has its own sheet:
+- the title «Undo Send Reply»;
+- the rows Original action, Target and *Messages to delete* (the message id);
+- the line *«Reverting a previous action cannot itself be undone»*;
+- the button **Confirm**.
+
+⚠️ **The undo did not delete the reply (Telegram 13.5.0, tried 3 times).** The sheet was approved and `status` came back `"undone"`, yet the message stayed in the chat. Our guess at the cause:
+- `reply` returns ids like `message:0:<peer>:1:2`. The third number is the message namespace; `1` is a local, not-yet-sent message in Telegram's database. Messages from the server look like `…:0:7`.
+- Once the server confirms the message, it gets a cloud id, and the local id no longer points to anything.
+- The undo deletes the stale local id, which does nothing.
+
+Until this is fixed, do not promise users that undo works. To delete a sent message, look up its cloud id (for example with `telegram.chats.lastMessages`), then propose `telegram.write.deleteMessages(peerId, [id])`.
+
+A message with no text (a sticker) has an empty `message.text` (`""`, not `nil`).
+
 All 28 calls below are ✅ compiler, in the form Telegram's own examples use:
 
 ```loom

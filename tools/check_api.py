@@ -27,7 +27,7 @@ def names(text):
 
 known_mod, known_call, known_lib = set(), set(), set()
 # Эталон: официальные демо + наш код, который уже проверен в живом Telegram.
-VERIFIED = [ROOT / "examples" / "chat-stats" / "v1" / "main.loom", ROOT / "examples" / "chat-wrapped" / "documents" / "main.loom"]
+VERIFIED = [ROOT / "examples" / "chat-stats" / "v1" / "main.loom", ROOT / "examples" / "chat-wrapped" / "documents" / "main.loom", ROOT / "examples" / "quick-reply" / "documents" / "main.loom"]
 # Блоки ```loom из docs/PLATFORM.md: проверены компилятором Loom (loom_diagnostics).
 # docs/official/ (если извлечена tools/extract_official_docs.sh) попадает в rglob сама.
 PLATFORM = ROOT / "docs" / "PLATFORM.md"

@@ -1,0 +1,16 @@
+{
+  "author": "telegram-loom-reference",
+  "documents": { "main": "documents/main.loom" },
+  "extensions": [
+    { "document": "main", "id": "reply", "point": "messageMenu", "title": "Быстрый ответ" }
+  ],
+  "format": 1,
+  "id": "dev.quick-reply",
+  "minimumEngineVersion": "1.0.0",
+  "name": "Быстрый ответ",
+  "permissions": [
+    { "id": "messages.read", "required": true, "reason": "Показать сообщение, на которое вы отвечаете." },
+    { "id": "messages.write", "required": true, "reason": "Предложить ответ. Telegram спросит вас перед каждой отправкой." }
+  ],
+  "version": "1.0.0"
+}

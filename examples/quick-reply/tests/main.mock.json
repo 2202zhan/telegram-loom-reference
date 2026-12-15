@@ -1,0 +1,6 @@
+{
+  "state": { "context": { "point": "messageMenu", "peerId": "peer:2:42", "messageId": "message:2:42:0:7" } },
+  "libraries": {
+    "telegram.messages.get": { "value": { "id": "message:2:42:0:7", "peerId": "peer:2:42", "text": "Встретимся в 7?", "timestamp": 1795212000, "isIncoming": true } }
+  }
+}

@@ -6,6 +6,7 @@
 | Что я пропустил | `catch-up/` | ⚠️ не запускался |
 | Досье чата | `chat-dossier/` | ⚠️ не запускался |
 | Итоги года | `chat-wrapped/` | ✅ работает в живом чате (2026-12-15) |
+| Быстрый ответ | `quick-reply/` | ✅ отправка через `telegram.write.reply` работает в живом чате; ❌ `undo` отвечает `undone`, но не удаляет (2026-12-15) |
 | Виджет «Непрочитанное» | `unread-widget/` | ⚠️ не запускался · ставится в проект из шаблона **Widget** |
 
 Каждый проект устроен как в Loom Developer:
@@ -19,7 +20,7 @@ tests/main.test.loom
 
 ## Как установить
 
-`chat-wrapped/` использует настоящий формат `plugin.json`, полученный из Loom Developer. Его можно открыть через **Open Existing…** или скопировать файлы в новый проект **Create New Project… → Plugin**.
+`chat-wrapped/` и `quick-reply/` используют настоящий формат `plugin.json`, полученный из Loom Developer. Его можно открыть через **Open Existing…** или скопировать файлы в новый проект **Create New Project… → Plugin**.
 
 У `chat-stats`, `catch-up`, `chat-dossier` и `unread-widget` `plugin.json` в старом, реконструированном формате (`entries`/`kind`). Пока его не обновили, надёжнее так:
 

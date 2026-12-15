@@ -1,0 +1,93 @@
+// Быстрый ответ: пункт в меню сообщения → шаблон или свой текст → Telegram спрашивает подтверждение.
+// Цель v1 — увидеть в живом аккаунте, что возвращает telegram.write.reply и telegram.write.undo.
+import telegram
+
+state context = [:]
+state message = nil from telegram.messages.get(id: context.messageId)
+state draft = ""
+state status = ""
+state raw = ""
+state undoToken = ""
+state busy = false
+
+let templates = ["Ок, понял 👍", "Спасибо!", "Сейчас посмотрю", "Перезвоню позже"]
+
+on open(id) {
+    if id == "send" { emit("propose", draft) }
+    else if id == "undo" { emit("undoWrite") }
+    else if id == "t0" { emit("propose", templates[0]) }
+    else if id == "t1" { emit("propose", templates[1]) }
+    else if id == "t2" { emit("propose", templates[2]) }
+    else if id == "t3" { emit("propose", templates[3]) }
+}
+
+on propose(text) {
+    if text == "" || busy { return }
+    busy = true
+    try {
+        let res = await telegram.write.reply(context.peerId, context.messageId, text)
+        status = res.status ?? "?"
+        raw = jsonEncode(res) ?? ""
+        undoToken = res.undoToken ?? ""
+    } catch err {
+        status = "ошибка: " + (err.code ?? "?")
+        raw = jsonEncode(err) ?? ""
+    }
+    busy = false
+}
+
+on undoWrite() {
+    try {
+        let res = await telegram.write.undo(undoToken)
+        status = "отмена: " + (res.status ?? "?")
+        raw = jsonEncode(res) ?? ""
+        if res.ok == true { undoToken = "" }
+    } catch err {
+        status = "отмена, ошибка: " + (err.code ?? "?")
+        raw = jsonEncode(err) ?? ""
+    }
+}
+
+Screen {
+    SectionGap()
+    Header(text: "Ответ на сообщение").id("title")
+    Card {
+        Text(message == nil ? "Откройте из меню сообщения" : ((message.text ?? "") == "" ? "Сообщение без текста (стикер, фото…)" : message.text)).font(.row).color(.text).lineLimit(4).padding(h: 14, v: 11).fillWidth().id("original")
+    }
+    SectionGap()
+    Header(text: "Шаблоны")
+    Card {
+        ActionRow(title: templates[0], id: "t0")
+        RowSeparator()
+        ActionRow(title: templates[1], id: "t1")
+        RowSeparator()
+        ActionRow(title: templates[2], id: "t2")
+        RowSeparator()
+        ActionRow(title: templates[3], id: "t3")
+    }
+    SectionGap()
+    Header(text: "Свой текст")
+    Card {
+        InputRow(text: $draft, id: "field", placeholder: "Текст ответа", limit: 500)
+        RowSeparator()
+        ActionRow(title: "Ответить", id: "send")
+    }
+    if status != "" {
+        VStack(spacing: 0, alignment: .leading) {
+            SectionGap()
+            Header(text: "Результат")
+            Card {
+                Text(status).font(.row).color(.text).padding(h: 14, v: 11).fillWidth().id("status")
+                if raw != "" {
+                    RowSeparator()
+                    Text(raw).font(size: 11).color(.secondary).selectable().padding(h: 14, v: 9).fillWidth().id("raw")
+                }
+                if undoToken != "" {
+                    RowSeparator()
+                    ActionRow(title: "Отменить", id: "undo")
+                }
+            }
+        }.fillWidth().transition(.fade)
+    }
+    Footer(text: "Перед каждой отправкой Telegram покажет окно подтверждения.")
+}

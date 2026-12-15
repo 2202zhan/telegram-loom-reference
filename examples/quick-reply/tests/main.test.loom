@@ -1,0 +1,5 @@
+test "proposes a template reply" {
+    expect(element("original").text == "Встретимся в 7?")
+    tap("t0")
+    expectCall("telegram.write.reply", args: ["peer:2:42", "message:2:42:0:7", "Ок, понял 👍"])
+}
