@@ -1,0 +1,36 @@
+{
+  "author": "Zhan",
+  "documents": {
+    "main": "documents/main.loom"
+  },
+  "extensions": [
+    {
+      "document": "main",
+      "id": "menu",
+      "point": "chatMenu",
+      "title": "Итоги года"
+    }
+  ],
+  "format": 1,
+  "id": "dev.itogi-goda",
+  "minimumEngineVersion": "1.0.0",
+  "name": "Итоги года",
+  "permissions": [
+    {
+      "id": "messages.read",
+      "required": true,
+      "reason": "Count this year's messages in the chat you open it from: who writes more, reply times, active hours and top words."
+    },
+    {
+      "id": "calls.read",
+      "required": false,
+      "reason": "Show how many calls you had with this person this year."
+    },
+    {
+      "id": "store",
+      "required": false,
+      "reason": "Remember the computed summary so it opens instantly next time, and the words you hid."
+    }
+  ],
+  "version": "1.0.0"
+}

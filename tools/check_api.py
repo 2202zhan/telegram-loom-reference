@@ -27,7 +27,7 @@ def names(text):
 
 known_mod, known_call, known_lib = set(), set(), set()
 # Эталон: официальные демо + наш код, который уже проверен в живом Telegram.
-VERIFIED = [ROOT / "examples" / "chat-stats" / "v1" / "main.loom"]
+VERIFIED = [ROOT / "examples" / "chat-stats" / "v1" / "main.loom", ROOT / "examples" / "chat-wrapped" / "documents" / "main.loom"]
 for p in list((ROOT / "docs").rglob("*.loom")) + VERIFIED:
     m, c, l = names(p.read_text(encoding="utf-8"))
     known_mod |= m

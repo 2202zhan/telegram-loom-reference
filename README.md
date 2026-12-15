@@ -1,13 +1,68 @@
-# loom-pum
+# loom-pum — unofficial Telegram Loom reference
 
-Справочник и эксперименты с **Telegram Loom**: языком для плагинов и экранов Telegram для macOS (Настройки → Общие → Loom Developer).
+**Loom** is the language and UI framework behind Telegram for macOS (announced December 2026). You write add-ons in it: floating panels, chat-menu actions, widgets, games. There is no public documentation yet. This repo collects what we know: the official demos from the in-app editor, a cheatsheet, a generated API index, working plugins, and rules **confirmed against the real compiler and live Telegram**.
 
-- [`docs/CHEATSHEET.md`](docs/CHEATSHEET.md) — шпаргалка по синтаксису и API
-- [`docs/basics/`](docs/basics) — официальные демо из раздела Basics
-- [`docs/developer-tools/`](docs/developer-tools) — демо инструментов редактора
-- [`docs/games/`](docs/games) — игровые демо: 2D- и 3D-физика
-- [`docs/telegram/`](docs/telegram) — 26 демо с данными Telegram
-- [`docs/TELEGRAM-API.md`](docs/TELEGRAM-API.md) — справочник по Telegram API (210 методов, генерируется `tools/gen_telegram_api.py`)
-- [`examples/chat-stats/`](examples/chat-stats) — плагин «кто сколько пишет в чате»
+> Not affiliated with Telegram. The demos in `docs/` are copied from the Loom Developer gallery so they can be searched and linked. Everything else here is community work.
+>
+> 🇷🇺 Основная часть шпаргалки пока на русском — см. [ниже](#по-русски).
 
-Демо скопированы из встроенной галереи Loom Developer, чтобы на них можно было ссылаться.
+## Start here
+
+1. Open Loom Developer: Telegram for macOS → Settings → General → **Loom Developer**.
+2. Read [`docs/CHEATSHEET.md`](docs/CHEATSHEET.md) (syntax, built-ins, layout, charts, games, the Telegram API patterns).
+3. To check whether a `telegram.*` method exists, look it up in [`docs/TELEGRAM-API.md`](docs/TELEGRAM-API.md) (210 methods, generated from the demos).
+4. Start from a working plugin: [`examples/chat-wrapped/`](examples/chat-wrapped) is a full project verified in a live chat.
+
+### Let an AI assistant build with you
+
+Loom Developer → **Connect AI Tools** gives a command that exposes Loom to Claude Code, Codex or any MCP app:
+
+```sh
+claude mcp add telegram -- '/Applications/Telegram.app/Contents/MacOS/Telegram' --loom-mcp
+```
+
+Keep Loom Developer open; Telegram asks you to allow the first connection. The assistant then gets `loom_docs` (the full built-in language docs), `loom_create_project`, `loom_diagnostics` (the real compiler), `loom_screenshot` / `loom_tree` (offline preview), `loom_run` and `loom_logs`. [`CLAUDE.md`](CLAUDE.md) describes the workflow we use.
+
+## Confirmed rules that are not obvious
+
+Each one cost us a failed run. Details and more in the cheatsheet, section *«Подтверждено через MCP»*.
+
+| Topic | What actually happens |
+|---|---|
+| `plugin.json` | Real format: `documents`, `extensions[{document, id, point, title}]`, `format: 1`, `permissions[{id, required, reason}]`. A `chatMenu` extension opens its own panel; adding `floatingPanel` too gives two identical menu items. |
+| `context` | From the chat menu: `{peerId, point: "chatMenu"}`. Run with ▶: no `peerId`. |
+| Rate limit | About **6 quick `telegram.*` requests in a row**, then `nil` or silence. Pace requests (~2 s) and retry after ~15 s. |
+| Too many sources | ~16 `state … from …` sources in one document: some never start. Use one source and change its arguments step by step. |
+| Live sources | `messages.inRange` can deliver the same response again. Accept each step once (compare `page.from`). |
+| Restarting a source | Only a changed argument restarts it; assigning `"__loading__"` is not enough. |
+| `store` | Declare it in `plugin.json` (`{"id": "store", …}`). In *User* access mode every `store.set` shows a review sheet with the JSON. In the offline preview `store.watch` emits nothing. |
+| Timers | A timer block cannot call your action `func` (`await is not allowed in a timer`): `emit("x")` and handle `on x()`. The offline preview does not run timers at all. |
+| `groupBy` | The key is not the original number: `g.key == 5` fails. Read the key from `g.value[0]`. |
+| Functions | A function cannot be passed as a parameter and called. |
+| `analytics.messageStats` | Counts over history loaded on this Mac; `countsBySender` is `[{count, peerId, share, title}]`. |
+
+## What's inside
+
+| Path | Contents |
+|---|---|
+| [`docs/CHEATSHEET.md`](docs/CHEATSHEET.md) | Syntax and API cheatsheet, with what is confirmed and what is a guess |
+| [`docs/TELEGRAM-API.md`](docs/TELEGRAM-API.md) | Generated index of `telegram.*` and `inbox.*` methods: arguments, live/once, which demo uses it |
+| [`docs/basics/`](docs/basics) | Official demos: layout, text, controls, charts, visuals, motion, media, state, storage, async |
+| [`docs/telegram/`](docs/telegram) | 26 official demos with real Telegram data |
+| [`docs/developer-tools/`](docs/developer-tools) | Editor tools: journal, profile, snapshots, record & replay |
+| [`docs/games/`](docs/games) | 2D physics (`p2d`) and 3D (`g3d`) demos |
+| [`docs/templates/`](docs/templates) | Official project templates |
+| [`examples/`](examples) | Community plugins with their status (verified / not run yet) |
+| [`tools/`](tools) | `check_brackets.py`, `check_api.py` (flags names not seen in any demo or verified code), `gen_telegram_api.py` |
+
+## Contributing
+
+Found something that works, or something that breaks? Open an issue or a PR with the smallest `.loom` snippet that shows it and what Loom Developer said (Errors / Journal tab or the compiler message). Mark it **confirmed** only if it ran in Loom. Never commit real chat data, names or peer ids.
+
+---
+
+## По-русски
+
+Неофициальный справочник по Telegram Loom — языку плагинов Telegram для macOS. Публичной документации нет, поэтому здесь собраны официальные демо из Loom Developer, шпаргалка [`docs/CHEATSHEET.md`](docs/CHEATSHEET.md), справочник API [`docs/TELEGRAM-API.md`](docs/TELEGRAM-API.md) и рабочие плагины в [`examples/`](examples). Самое ценное — правила, проверенные настоящим компилятором и в живом Telegram: таблица выше и раздел шпаргалки «Подтверждено через MCP Loom Developer».
+
+Нашли что-то новое — присылайте issue или PR с минимальным примером и тем, что ответил Loom.
