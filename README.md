@@ -5,6 +5,7 @@
 > Not affiliated with Telegram. The demos in `docs/` are copied from the Loom Developer gallery so they can be searched and linked. Everything else here is community work.
 >
 > 🇷🇺 Основная часть шпаргалки пока на русском — см. [ниже](#по-русски).
+> 🇰🇿 Қазақша сипаттама — [төменде](#қазақша).
 
 ## Start here
 
@@ -67,6 +68,30 @@ Found something that works, or something that breaks? Open an issue or a PR with
 
 ## По-русски
 
-Неофициальный справочник по Telegram Loom — языку плагинов Telegram для macOS. Публичной документации нет, поэтому здесь собраны официальные демо из Loom Developer, шпаргалка [`docs/CHEATSHEET.md`](docs/CHEATSHEET.md), справочник API [`docs/TELEGRAM-API.md`](docs/TELEGRAM-API.md) и рабочие плагины в [`examples/`](examples). Самое ценное — правила, проверенные настоящим компилятором и в живом Telegram: таблица выше и раздел шпаргалки «Подтверждено через MCP Loom Developer».
+Неофициальный справочник по Telegram Loom — языку плагинов Telegram для macOS. Публичной документации нет, поэтому здесь собраны официальные демо из Loom Developer, шпаргалка [`docs/CHEATSHEET.md`](docs/CHEATSHEET.md), справочник API [`docs/TELEGRAM-API.md`](docs/TELEGRAM-API.md) и рабочие плагины в [`examples/`](examples).
 
-Нашли что-то новое — присылайте issue или PR с минимальным примером и тем, что ответил Loom.
+С чего начать:
+
+1. Откройте Loom Developer: Telegram → Настройки → Общие → **Loom Developer**.
+2. Прочитайте [`docs/PLATFORM.md`](docs/PLATFORM.md): 24 места, где может появиться плагин, все права доступа, запись в Telegram (`telegram.write.*`: отправить, ответить, реакция, закрепить — каждое действие подтверждает пользователь), сеть, уведомления, лимиты.
+3. Запустите `sh tools/extract_official_docs.sh`: полная официальная документация Loom лежит внутри Telegram.app, скрипт копирует её в `docs/official/` на вашем Mac.
+4. Начните с готового плагина: [`examples/chat-wrapped/`](examples/chat-wrapped) («Итоги года») проверен в живом чате.
+
+Самое ценное — правила, проверенные настоящим компилятором и в живом Telegram: таблица выше, `docs/PLATFORM.md` и раздел шпаргалки «Подтверждено через MCP Loom Developer».
+
+Нашли что-то новое — присылайте issue или PR с минимальным примером и тем, что ответил Loom. Никогда не коммитьте настоящие данные чатов, имена и peer id.
+
+## Қазақша
+
+macOS-қа арналған Telegram-ның плагин тілі — Telegram Loom бойынша бейресми анықтамалық. Ресми жария құжаттама әзірге жоқ, сондықтан мұнда Loom Developer-дегі ресми демолар, қысқаша анықтамалық [`docs/CHEATSHEET.md`](docs/CHEATSHEET.md), API анықтамалығы [`docs/TELEGRAM-API.md`](docs/TELEGRAM-API.md) және жұмыс істейтін плагиндер [`examples/`](examples) жиналған.
+
+Неден бастау керек:
+
+1. Loom Developer-ді ашыңыз: Telegram → Баптаулар → Жалпы → **Loom Developer**.
+2. [`docs/PLATFORM.md`](docs/PLATFORM.md) құжатын оқыңыз: плагин пайда бола алатын 24 орын, барлық рұқсаттар, Telegram-ға жазу (`telegram.write.*`: хабар жіберу, жауап беру, реакция қою, бекіту — әр әрекетті пайдаланушы өзі растайды), желі, хабарландырулар, шектеулер.
+3. `sh tools/extract_official_docs.sh` скриптін іске қосыңыз: Loom-ның толық ресми құжаттамасы Telegram.app ішінде жатыр, скрипт оны Mac-тағы `docs/official/` қалтасына көшіреді.
+4. Дайын плагиннен бастаңыз: [`examples/chat-wrapped/`](examples/chat-wrapped) («Жыл қорытындысы») тірі чатта тексерілген.
+
+Ең құндысы — нағыз компиляторда және тірі Telegram-да тексерілген ережелер: жоғарыдағы кесте, `docs/PLATFORM.md` және қысқаша анықтамалықтағы «Подтверждено через MCP Loom Developer» бөлімі. Құжаттардың негізгі бөлігі әзірге ағылшын және орыс тілдерінде.
+
+Жаңа нәрсе тапсаңыз, шағын мысалмен және Loom не жауап бергенін көрсетіп, issue немесе PR жіберіңіз. Нақты чат деректерін, адам аттарын және peer id-лерді ешқашан коммиттемеңіз.
