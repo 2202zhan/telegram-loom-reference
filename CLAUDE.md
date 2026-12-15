@@ -8,8 +8,12 @@ Loom — язык и UI-фреймворк Telegram для macOS (предста
 2. Если чего-то нет в шпаргалке, искать по демо: `grep -rn "Segments\|Chart(" docs/`.
 3. Не выдумывать API. Если конструкции нет в демо, так и сказать и пометить код как непроверенный.
 4. Перед отправкой кода прогнать `python3 tools/check_brackets.py <файл>` и `python3 tools/check_api.py <файл>`. Вторая проверка ищет функции, модификаторы и вызовы API, которых нет ни в одном демо и ни в проверенном коде.
-5. Проект отдавать целиком: `plugin.json`, `documents/main.loom`, `tests/main.mock.json`, `tests/main.test.loom`. JSON-формат `plugin.json` пока реконструирован по форме редактора, см. `examples/README.md`.
+5. Проект отдавать целиком: `plugin.json`, `documents/main.loom`, `tests/main.mock.json`, `tests/main.test.loom`. Настоящий формат `plugin.json` — в шпаргалке, раздел «Подтверждено через MCP Loom Developer»; образец — `examples/chat-wrapped/plugin.json`.
 6. После того как пользователь проверил код в Loom, обновить статус в README примера и дописать в шпаргалку, что подтвердилось и что сломалось. Проверенный код добавить в `VERIFIED` в `tools/check_api.py`.
+
+## MCP Loom Developer
+
+Claude Code подключён к Telegram как MCP-сервер `telegram` (`Telegram --loom-mcp`). Loom Developer должен быть открыт. Цикл работы: `loom_create_project` → копировать файлы в папку проекта (`~/Library/Application Support/ru.keepcoder.Telegram/Loom Developer/Projects/<имя>`) → `loom_diagnostics` (настоящий компилятор) → `loom_tree` / `loom_screenshot` (превью) → `loom_run`. Документация по языку: `loom_docs start`. Код храним в `examples/`, а в проект Loom копируем.
 
 ## Структура
 

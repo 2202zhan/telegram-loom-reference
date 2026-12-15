@@ -249,6 +249,44 @@ test "name" { expect(element("bar:Lena").text == "Lena 2") }
 
 Errors, Journal, Access, State (живое редактирование слотов), Events (что ушло через emit), Properties/Inspect, Element tree, Profile, Preview settings (локаль, RTL, Day/Night), Accessibility, Live store, Sources & network, Timers & async, Bytecode (экспорт `.loomb`), Diagnostics (quick fixes), Snapshots (golden-сравнение), Record & replay (экспорт в тест), Agent console (`loom_docs` с `{}` выдаёт список тем документации, это **главный источник, который стоит выгрузить**).
 
+## Подтверждено через MCP Loom Developer (2026-12-15)
+
+- **Настоящий `plugin.json`** (создан `loom_create_project kind: plugin`):
+  ```json
+  {"author": "…", "documents": {"main": "documents/main.loom"},
+   "extensions": [{"document": "main", "id": "panel", "point": "floatingPanel", "title": "…"},
+                  {"document": "main", "id": "menu", "point": "chatMenu", "title": "…"}],
+   "format": 1, "id": "dev.name", "minimumEngineVersion": "1.0.0", "name": "…", "permissions": [], "version": "1.0.0"}
+  ```
+  Права в форме `{"id": "messages.read", "required": true, "reason": "…"}` компилятор принимает без ошибок.
+- **Функцию нельзя передать параметром и вызвать**: `func f(g) = g(1)` → `unknown function g`. Вместо этого передавать строку-признак.
+- **Ключ `groupBy` не равен исходному числу**: `g.key == 5` не срабатывает. Ключ надо брать из элемента группы, например `hourOf(g.value[0].timestamp)`.
+- `for` без предела даёт предупреждение. Нужен `slice(list, 0, N)` или `List` в `ScrollView`.
+- Превью плагина без мока получает демо-данные хоста: `inRange`, `messageStats` и другие возвращают правдоподобные сообщения («Avery Chen»).
+- `formatDate(ts, "short")` → `22.11.2026`; `formatDuration(1800)` → `30 мин`.
+- **`context` в живом плагине**: при открытии из меню чата `{peerId: "peer:0:123456789", point: "chatMenu"}`, у `floatingPanel` из меню тоже есть `peerId`. При запуске через ▶ только `{point: "floatingPanel"}`, без `peerId`.
+- Вход `chatMenu` с `"document"` сам открывает плавающую панель. Если есть ещё и `floatingPanel`, в меню чата появляются два одинаковых пункта.
+- `telegram.messages.inRange(count: 100)` + `cursor` в личном чате отдал 6 страниц (600 сообщений), после чего вернул `nil`. Конец пагинации надо обрабатывать как «посчитать по загруженному», а не как ошибку.
+- `inRange` с окном по времени (`to` = самое старое загруженное − 1) в личном чате тоже остановился на 600 сообщениях (2 недели). Следующий запрос не вернул ничего, слот так и остался `"__loading__"`. Гипотеза: источник отдаёт только локально закэшированную историю. Нужен таймаут через `debounce`.
+- **Бюджет `inRange` ≈ 600 сообщений за одно открытие плагина**, общий для всех запросов: основная загрузка дала 500, когда пробный запрос за март забрал 100. Отдельные месяцы доступны (март = 100). `analytics.messageStats` считает отдельно, у него свой потолок `maxMessages` (2000 отдал целиком).
+- **Около 16 источников (`state … from …`) в одном документе — слишком много**: часть из них не запускается и отдаёт `nil`. С 5 источниками всё работает. Много однотипных запросов делать одним источником, меняя его аргументы по очереди в `on change`.
+- Ответ `inRange`: `{from, to, hasEarlier, hasLater, items, nextCursor}`; `nextCursor` вида `m:2:42:0:100:1794877200`.
+- **`countsBySender`** в `analytics.messageStats`: `[{count, peerId, share, title}]`, например `{count: 1105, peerId: "peer:0:111111111", share: 0.5525, title: "Alice"}`.
+- **Лимит частоты запросов к `telegram.*`** (подтверждено 2026-12-15): около 6 быстрых запросов подряд, дальше Telegram возвращает `nil` или молчит. С паузой 2 с между запросами и повтором через 15 с прошли все 12 месяцев `messageStats` и 11 из 12 месяцев `inRange`. Отдельные запросы, ушедшие в начале вместе с остальными, могут не вернуться: им тоже нужен повтор.
+- Чтобы повторить запрос источника с теми же данными, надо поменять его аргумент (например, `count: perMonth - attempt`). Присвоить `"__loading__"` мало: источник перезапускается только при новом значении аргумента.
+- **`store` в плагине нужно объявить** в `plugin.json` как право: `{"id": "store", "required": false, "reason": "…"}`. Без этого превью падает с «Declare store to call store.set». Неверный id даёт «Unknown permission… Look up supported permission ids in addon_capabilities».
+- В режиме доступа User Telegram показывает окно «Review Plugin Changes» с ключом и полным JSON каждой записи `store.set`, и запись нужно подтвердить кнопкой Apply Changes. Записи должны быть компактными и понятными человеку.
+- В офлайн-превью `store.watch` ничего не отдаёт (у документа нет пространства имён), поэтому логика не должна ждать ответа от `store`.
+- `inRange` — «живой» источник и может прислать ответ на тот же запрос повторно. Каждый ответ надо принимать один раз (сверять `page.from` и хранить номер уже обработанного шага).
+- Чтобы посмотреть в превью готовый экран, который в жизни появляется только после таймеров: во временной копии задать итоговые `state` прямо в объявлениях (`state done = true`, `state result = [...]`).
+- `messages.mediaCounts(peerId)` → `{photos, videos, files, links, voice}` за всё время.
+- Офлайн-превью **не запускает таймеры** (`after`, `debounce`): цепочка на таймерах застревает на первом шаге.
+- Офлайн-превью (`loom_screenshot`) — снимок через фиксированное время: длинная цепочка запросов не успевает дойти до конца. Готовый экран проверять во временной копии с короткой цепочкой.
+- **В таймере (`after`, `debounce`) нельзя вызывать свою action-функцию**: `await is not allowed in a timer`. Обходной путь: `debounce("k", 20) { emit("stalled") }` + `on stalled() { … }`.
+- `on change(name)` срабатывает только когда пишет source. Присваивания из handler'ов и от хоста его не запускают (документация `loom_docs state`).
+- Режим доступа проекта (меню рядом с названием, **User** / Full): в режиме User права нужно подтвердить. После «Плагины сейчас недоступны» помогает повторный ▶.
+- Работает: `reduce` со словарём в аккумуляторе, `acc = acc + list`, `let` внутри `on change`, `map(list, (m, i) => … list[i - 1] …)`, пагинация через `cursor` + `page = "__loading__"` в `on change`.
+
 ## Неизвестно / проверить
 
 - Полный API `telegram.*` и `inbox.*`: какие ещё методы, кроме `chats.lastMessages`, `messages.recent`, `messages.search`; есть ли потолок на `count`
