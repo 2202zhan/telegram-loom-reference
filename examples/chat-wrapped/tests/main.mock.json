@@ -1,0 +1,157 @@
+{
+  "libraries": {
+    "telegram.messages.inRange": {
+      "value": {
+        "items": [
+          {
+            "id": "message:2:42:0:1",
+            "peerId": "peer:2:42",
+            "author": {
+              "title": "Лена"
+            },
+            "text": "привет! как проект?",
+            "timestamp": 1796878800,
+            "isIncoming": true,
+            "media": []
+          },
+          {
+            "id": "message:2:42:0:2",
+            "peerId": "peer:2:42",
+            "author": {
+              "title": "Я"
+            },
+            "text": "привет, проект почти готов",
+            "timestamp": 1796879100,
+            "isIncoming": false,
+            "media": []
+          },
+          {
+            "id": "message:2:42:0:3",
+            "peerId": "peer:2:42",
+            "author": {
+              "title": "Лена"
+            },
+            "text": "отлично, покажешь проект?",
+            "timestamp": 1796879220,
+            "isIncoming": true,
+            "media": []
+          },
+          {
+            "id": "message:2:42:0:4",
+            "peerId": "peer:2:42",
+            "author": {
+              "title": "Я"
+            },
+            "text": "да, вечером",
+            "timestamp": 1796880600,
+            "isIncoming": false,
+            "media": []
+          },
+          {
+            "id": "message:2:42:0:5",
+            "peerId": "peer:2:42",
+            "author": {
+              "title": "Я"
+            },
+            "text": "доброе утро",
+            "timestamp": 1796961600,
+            "isIncoming": false,
+            "media": []
+          },
+          {
+            "id": "message:2:42:0:6",
+            "peerId": "peer:2:42",
+            "author": {
+              "title": "Лена"
+            },
+            "text": "утро! проект смотрела",
+            "timestamp": 1796962200,
+            "isIncoming": true,
+            "media": []
+          },
+          {
+            "id": "message:2:42:0:7",
+            "peerId": "peer:2:42",
+            "author": {
+              "title": "Лена"
+            },
+            "text": "очень круто",
+            "timestamp": 1796962260,
+            "isIncoming": true,
+            "media": []
+          },
+          {
+            "id": "message:2:42:0:8",
+            "peerId": "peer:2:42",
+            "author": {
+              "title": "Я"
+            },
+            "text": "спасибо!",
+            "timestamp": 1797001200,
+            "isIncoming": false,
+            "media": []
+          }
+        ],
+        "hasEarlier": false,
+        "nextCursor": null
+      }
+    },
+    "telegram.analytics.messageStats": {
+      "value": {
+        "scannedCount": 8,
+        "computeMs": 1,
+        "countsBySender": [],
+        "topWords": [
+          {
+            "word": "проект",
+            "count": 4
+          },
+          {
+            "word": "привет",
+            "count": 2
+          },
+          {
+            "word": "утро",
+            "count": 2
+          },
+          {
+            "word": "как",
+            "count": 1
+          }
+        ]
+      }
+    },
+    "telegram.calls.history": {
+      "value": {
+        "items": [
+          {
+            "id": "call:1",
+            "peerId": "peer:2:42",
+            "peer": {
+              "title": "Лена"
+            },
+            "isIncoming": true,
+            "isVideo": false,
+            "duration": 754,
+            "timestamp": 1796918400,
+            "count": 1
+          },
+          {
+            "id": "call:2",
+            "peerId": "peer:2:42",
+            "peer": {
+              "title": "Лена"
+            },
+            "isIncoming": false,
+            "isVideo": true,
+            "discardReason": "missed",
+            "timestamp": 1797004800,
+            "count": 1
+          }
+        ],
+        "hasEarlier": false,
+        "nextCursor": null
+      }
+    }
+  }
+}

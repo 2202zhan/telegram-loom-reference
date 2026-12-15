@@ -1,0 +1,3 @@
+test "names the other person" {
+    expect(element("who").text == "Вы и Лена")
+}

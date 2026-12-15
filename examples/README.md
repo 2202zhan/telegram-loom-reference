@@ -5,6 +5,7 @@
 | Chat Stats | `chat-stats/v3/` | v1 ✅ работает · v3 ⚠️ не запускалась |
 | Что я пропустил | `catch-up/` | ⚠️ не запускался |
 | Досье чата | `chat-dossier/` | ⚠️ не запускался |
+| Итоги года | `chat-wrapped/` | ✅ работает в живом чате (2026-12-15) |
 | Виджет «Непрочитанное» | `unread-widget/` | ⚠️ не запускался · ставится в проект из шаблона **Widget** |
 
 Каждый проект устроен как в Loom Developer:
@@ -16,15 +17,15 @@ tests/main.mock.json
 tests/main.test.loom
 ```
 
-## Как установить (надёжный способ)
+## Как установить
 
-Формат ключей `plugin.json` в виде JSON мы ещё не видели (только форму редактора), поэтому наш `plugin.json` — реконструкция. Надёжнее так:
+`chat-wrapped/` использует настоящий формат `plugin.json`, полученный из Loom Developer. Его можно открыть через **Open Existing…** или скопировать файлы в новый проект **Create New Project… → Plugin**.
 
-1. Loom Developer → **Create New Project…** → шаблон **Chart** → имя плагина → **Create**. Шаблон сам создаст правильный `plugin.json` с панелью, пунктом в меню чата и правом `messages.read`. Это ровно то, что нужно всем трём плагинам.
-2. Заменить содержимое `documents/main.loom`, `tests/main.mock.json`, `tests/main.test.loom` файлами из папки плагина.
-3. В `plugin.json` (вкладка Form) поменять Name на название плагина.
+У `chat-stats`, `catch-up`, `chat-dossier` и `unread-widget` `plugin.json` в старом, реконструированном формате (`entries`/`kind`). Пока его не обновили, надёжнее так:
 
-Чтобы следующие проекты открывались целиком через **Open Existing…**, нужно один раз прислать содержимое вкладки **JSON** у `plugin.json`. После этого реконструкцию можно заменить точным форматом.
+1. Loom Developer → **Create New Project…** → шаблон **Chart** (для виджета — **Widget**) → имя → **Create**.
+2. Заменить `documents/main.loom`, `tests/main.mock.json`, `tests/main.test.loom` файлами из папки плагина.
+3. В `plugin.json` (вкладка Form) поменять Name.
 
 ## Проверки перед отправкой кода
 

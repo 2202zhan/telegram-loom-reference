@@ -1,0 +1,558 @@
+// Итоги года: переписка один на один за 2026 год в цифрах.
+//
+// У плагина бюджет примерно на 600 сообщений из telegram.messages.inRange за одно открытие
+// (проверено 2026-12-15: 500 + 100 из пробного запроса = 600). Поэтому:
+// - точные числа (всего за год и по месяцам) берутся из telegram.analytics.messageStats по каждому месяцу;
+// - детали (часы, дни недели, ответы, кто начинает) считаются по выборке: до 45 сообщений из каждого месяца.
+// Часовой пояс UTC+5: 18000 секунд.
+import telegram
+import store
+
+state context = [:]
+
+// 2026-01-01 00:00 и 2027-01-01 00:00 по UTC+5
+state yearFrom = 1767207600
+state yearTo = 1798743599
+state monthStarts = [1767207600, 1769886000, 1772305200, 1774983600, 1777575600, 1780254000, 1782846000, 1785524400, 1788202800, 1790794800, 1793473200, 1796065200]
+state monthNames = ["Я", "Ф", "М", "А", "М", "И", "И", "А", "С", "О", "Н", "Д"]
+state monthFull = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"]
+state monthPrep = ["январе", "феврале", "марте", "апреле", "мае", "июне", "июле", "августе", "сентябре", "октябре", "ноябре", "декабре"]
+state dayNames = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
+state stop = ["это", "что", "как", "так", "для", "все", "всё", "там", "тут", "его", "она", "они", "мне", "вот", "уже", "был", "была", "было", "есть", "если", "когда", "только", "ещё", "еще", "просто", "тоже", "меня", "тебя", "нет", "да", "ну", "the", "and", "you", "for", "или", "деп", "ғой", "жоқ", "керек", "бар", "мен", "сен", "қой", "https", "http", "www", "com", "user", "users", "info", "code", "file", "pdf", "output", "deleted", "documents", "logger", "router", "error", "null", "true", "false"]
+
+// Обе цепочки (выборка и месячный счёт) идут по одному запросу с паузой 2 с.
+// Если Telegram не ответил (nil или тишина 20 с), ждём 15 с и повторяем, до 3 раз:
+// после ~6 быстрых запросов подряд Telegram перестаёт отвечать, похоже на лимит частоты.
+state pace = 2
+state backoff = 15
+
+// выборка: месяц за месяцем, от декабря к январю
+state perMonth = 45
+state month = 11
+state tries = 0
+state attempt = 0
+state sampledMonths = 0
+state acc = []
+state done = false
+state failed = false
+state stoppedEarly = false
+state result = nil
+state agoFrom = nil
+
+// месячный счёт analytics: январь → декабрь
+state mIdx = 0
+state mTries = 0
+state mAttempt = 0
+state mCounts = [nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil]
+state mTheirs = [nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil]
+state mDone = false
+state mWords = []
+state mHandled = -1
+state pageHandled = -1
+
+// кэш: итоги сохраняются в store, повторное открытие — мгновенно
+state running = true
+state started = false
+state fromCache = false
+state cached = "__loading__" from store.watch("wrapped.2026." + (context.peerId ?? "none"), nil)
+state hidden = [] from store.watch("wrapped.hiddenWords", [])
+
+// count и topWordsLimit меняются при повторе (attempt): новые аргументы перезапускают источник
+state page = "__loading__" from telegram.messages.inRange(peerId: running ? context.peerId : nil, from: monthStarts[month], to: month == 11 ? yearTo : monthStarts[month + 1] - 1, count: perMonth - attempt, cursor: nil)
+state mstat = "__loading__" from telegram.analytics.messageStats(peerId: running ? context.peerId : nil, from: monthStarts[mIdx], to: mIdx == 11 ? yearTo : monthStarts[mIdx + 1] - 1, maxMessages: 5000, topWordsLimit: 40 + mAttempt)
+// звонки: страницы по 100 с паузой, пока не дойдём до 1 января
+state callCursor = nil
+state callsAcc = []
+state callPages = 0
+state callsDone = false
+state callsWaiting = false
+state nextCallCursor = nil
+state calls = "__loading__" from telegram.calls.history(scope: "all", count: 100, cursor: callCursor)
+// медиа за всё время: запрашиваем после месячного счёта, чтобы не упереться в лимит частоты
+state media = "__loading__" from telegram.messages.mediaCounts(peerId: mDone ? context.peerId : nil)
+state ago = "__loading__" from telegram.messages.inRange(peerId: agoFrom == nil ? nil : context.peerId, from: agoFrom, to: agoFrom == nil ? nil : agoFrom + 86399, count: 10, cursor: nil)
+
+func ts(m) = m.timestamp ?? 0
+func dayKey(t) = floor((t + 18000) / 86400)
+func hourOf(t) = floor(((t + 18000) % 86400) / 3600)
+func weekdayOf(t) = (dayKey(t) + 3) % 7
+func monthOf(t) = count(filter(monthStarts, s => s <= t)) - 1
+// ключ groupBy приходит не числом, поэтому группу узнаём по её первому сообщению
+func keyOf(t, kind) = kind == "hour" ? hourOf(t) : (kind == "weekday" ? weekdayOf(t) : monthOf(t))
+func bucket(groups, k, kind) = count(first(filter(groups, g => keyOf(ts(g.value[0]), kind) == k)).value ?? [])
+func gapAt(s, i) = i == 0 ? 0 : ts(s[i]) - ts(s[i - 1])
+func replies(s) = filter(map(s, (m, i) => i > 0 && s[i - 1].isIncoming != m.isIncoming && gapAt(s, i) < 43200 ? ["mine": !m.isIncoming, "gap": gapAt(s, i)] : nil), r => r != nil)
+func starters(s) = filter(map(s, (m, i) => i > 0 && gapAt(s, i) > 21600 ? m : nil), m => m != nil)
+func median(list) = count(list) == 0 ? nil : sortBy(list, x => x)[floor(count(list) / 2)]
+func chars(list) = reduce(list, 0, (a, m) => a + utf16(m.text ?? ""))
+func pct(a, b) = b == 0 ? 0 : round(100 * a / b)
+func isNumber(w) = trim(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(w, "0", ""), "1", ""), "2", ""), "3", ""), "4", ""), "5", ""), "6", ""), "7", ""), "8", ""), "9", "")) == ""
+func goodWord(w) = utf16(w.word ?? "") >= 3 && !contains(stop, lower(w.word ?? "")) && !isNumber(w.word ?? "")
+func dur(sec) = sec == nil ? "—" : formatDuration(sec)
+func isThisChat(c) = context.peerId == nil || c.peerId == context.peerId || c.peer.id == context.peerId
+func scanned(x) = x == "__loading__" || x == nil ? nil : (x.scannedCount ?? 0)
+func theirsIn(x) = reduce(filter(x.countsBySender ?? [], c => c.peerId == context.peerId), 0, (a, c) => a + (c.count ?? 0))
+func monthCounts() = mCounts
+func summaryText(r, total, peak) = "Я и \(r.name) — итоги 2026. Сообщений: \(formatNumber(total)), больше всего — в \(peak == nil ? "—" : monthPrep[peak]). Мои — \(pct(total - yearTheirs(), total))%. Первым после паузы писал: я — \(r.myStarts), \(r.name) — \(r.theirStarts). Медиана ответа: у меня \(dur(r.myReply)), \(r.name) — \(dur(r.theirReply)).\(count(yearCalls()) > 0 ? " Звонков: \(count(yearCalls()))." : "")"
+// подстрока без contains для строк: убираем и сравниваем длину
+func has(text, sub) = utf16(replace(lower(text ?? ""), sub, "")) < utf16(lower(text ?? ""))
+func minTs(items) = count(items) == 0 ? 0 : reduce(items, ts(items[0]), (a, m) => ts(m) < a ? ts(m) : a)
+func longest(list) = reduce(list, nil, (a, m) => utf16(m.text ?? "") > (a == nil ? 0 : utf16(a.text ?? "")) ? m : a)
+func yearCalls() = filter(map(groupBy(callsAcc, c => c.id), g => g.value[0]), c => isThisChat(c) && (c.timestamp ?? 0) >= yearFrom)
+// слова за год: топ каждого месяца, сложенный по словам
+func yearWords() = sortBy(map(groupBy(filter(mWords, w => goodWord(w) && !contains(hidden, lower(w.word ?? ""))), w => lower(w.word)), g => ["word": g.value[0].word, "count": reduce(g.value, 0, (a, w) => a + (w.count ?? 0))]), w => 0 - w.count)
+func monthsReady() = count(filter(mCounts, c => c != nil))
+func yearTotal() = reduce(mCounts, 0, (a, c) => a + (c ?? 0))
+func yearTheirs() = reduce(mTheirs, 0, (a, c) => a + (c ?? 0))
+func maxOf(list) = reduce(list, 0, (a, c) => (c ?? 0) > a ? (c ?? 0) : a)
+func peakMonth(list) = maxOf(list) == 0 ? nil : first(filter(range(12), k => (list[k] ?? 0) == maxOf(list)))
+
+// Подсчёт по выборке. cut = Telegram перестал отдавать сообщения раньше января.
+func finish(cut) {
+    done = true
+    stoppedEarly = cut
+    failed = count(acc) == 0 && cut
+    if count(acc) > 0 {
+        let s = sortBy(map(groupBy(acc, m => m.id), g => g.value[0]), m => ts(m))
+        let n = count(s)
+        let mine = filter(s, m => !m.isIncoming)
+        let theirs = filter(s, m => m.isIncoming)
+        let rs = replies(s)
+        let st = starters(s)
+        let byHour = groupBy(s, m => hourOf(ts(m)))
+        let byWeek = groupBy(s, m => weekdayOf(ts(m)))
+        result = [
+            "sample": n,
+            "name": first(theirs).author.title ?? "Собеседник",
+            "mine": count(mine),
+            "theirs": count(theirs),
+            "mineChars": chars(mine),
+            "theirsChars": chars(theirs),
+            "myReply": median(map(filter(rs, r => r.mine), r => r.gap)),
+            "theirReply": median(map(filter(rs, r => !r.mine), r => r.gap)),
+            "myStarts": count(filter(st, m => !m.isIncoming)),
+            "theirStarts": count(filter(st, m => m.isIncoming)),
+            "hours": map(range(24), h => bucket(byHour, h, "hour")),
+            "weekdays": map(range(7), d => bucket(byWeek, d, "weekday")),
+            "night": pct(count(filter(s, m => hourOf(ts(m)) < 5)), n),
+            "questions": pct(count(filter(s, m => has(m.text, "?"))), n),
+            "laughs": pct(count(filter(s, m => has(m.text, "😂") || has(m.text, "хах") || has(m.text, "ахах") || has(m.text, "😅") || has(m.text, "🤣"))), n),
+            "longestLen": utf16(longest(s).text ?? ""),
+            "longestMine": longest(s) == nil ? false : !longest(s).isIncoming,
+            "avgLen": round(chars(s) / max(1, n))
+        ]
+        agoFrom = dayKey(ts(s[n - 1])) * 86400 - 18000 - 365 * 86400
+    }
+    save()
+}
+
+// Сохранить итоги, когда обе цепочки закончили.
+func save() {
+    if done && mDone && result != nil && !fromCache && context.peerId != nil {
+        store.set("wrapped.2026." + context.peerId, ["v": 2, "result": result, "mCounts": mCounts, "mTheirs": mTheirs, "mWords": slice(yearWords(), 0, 60), "sampledMonths": sampledMonths, "stoppedEarly": stoppedEarly, "agoFrom": agoFrom])
+    }
+}
+
+func start() {
+    started = true
+    running = true
+    watchPage()
+    watchMonth()
+}
+
+// Пересчитать заново, не глядя в кэш.
+func recompute() {
+    acc = []
+    result = nil
+    sampledMonths = 0
+    stoppedEarly = false
+    failed = false
+    tries = 0
+    attempt = 0
+    mTries = 0
+    mAttempt = 0
+    pageHandled = -1
+    mHandled = -1
+    mCounts = [nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil]
+    mTheirs = [nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil]
+    mWords = []
+    month = 11
+    mIdx = 0
+    done = false
+    mDone = false
+    fromCache = false
+    page = "__loading__"
+    mstat = "__loading__"
+    start()
+}
+
+func watchPage() {
+    debounce("stall", 20) { emit("pageFailed") }
+}
+
+func watchMonth() {
+    debounce("mstall", 20) { emit("monthFailed") }
+}
+
+// выборка: ответ пришёл → пауза → следующий месяц
+on pageNext() {
+    if month == 0 {
+        finish(false)
+    } else {
+        month -= 1
+        tries = 0
+        attempt = 0
+        page = "__loading__"
+        watchPage()
+    }
+}
+
+// выборка: nil или тишина → подождать и повторить; после 3 повторов пропустить месяц
+on pageFailed() {
+    if !done {
+        if tries < 3 {
+            tries += 1
+            after(backoff) { emit("pageRetry") }
+        } else {
+            stoppedEarly = true
+            after(pace) { emit("pageNext") }
+        }
+    }
+}
+
+on pageRetry() {
+    if !done {
+        attempt = tries
+        page = "__loading__"
+        watchPage()
+    }
+}
+
+on monthNext() {
+    if mIdx < 11 {
+        mIdx += 1
+        mTries = 0
+        mAttempt = 0
+        mstat = "__loading__"
+        watchMonth()
+    } else {
+        mDone = true
+        save()
+    }
+}
+
+on monthFailed() {
+    if !mDone {
+        if mTries < 3 {
+            mTries += 1
+            after(backoff) { emit("monthRetry") }
+        } else {
+            after(pace) { emit("monthNext") }
+        }
+    }
+}
+
+on monthRetry() {
+    if !mDone {
+        mAttempt = mTries
+        mstat = "__loading__"
+        watchMonth()
+    }
+}
+
+on callsNext() {
+    callsWaiting = false
+    callCursor = nextCallCursor
+}
+
+on change(name) {
+    if name == "calls" && calls != "__loading__" && !callsDone && !callsWaiting {
+        if calls == nil {
+            callsDone = true
+        } else {
+            let items = calls.items ?? []
+            callsAcc = callsAcc + items
+            callPages += 1
+            if calls.hasEarlier == true && calls.nextCursor != nil && count(items) > 0 && minTs(items) >= yearFrom && callPages < 30 {
+                callsWaiting = true
+                nextCallCursor = calls.nextCursor
+                after(pace) { emit("callsNext") }
+            } else {
+                callsDone = true
+            }
+        }
+    }
+    // подсчёт стартует сразу; если пришли сохранённые итоги, показываем их и останавливаем запросы
+    if name == "cached" && !started && context.peerId != nil && cached != "__loading__" {
+        started = true
+        if cached != nil && cached.v == 2 {
+            running = false
+            result = cached.result
+            mCounts = cached.mCounts
+            mTheirs = cached.mTheirs
+            mWords = cached.mWords
+            sampledMonths = cached.sampledMonths
+            stoppedEarly = cached.stoppedEarly
+            agoFrom = cached.agoFrom
+            fromCache = true
+            done = true
+            mDone = true
+        }
+    }
+    // «живой» источник может прислать ответ повторно: каждый месяц принимаем один раз
+    if name == "mstat" && mstat != "__loading__" && !mDone && running && mHandled != mIdx {
+        if mstat == nil {
+            emit("monthFailed")
+        } else {
+            mHandled = mIdx
+            mCounts[mIdx] = scanned(mstat) ?? 0
+            mTheirs[mIdx] = theirsIn(mstat)
+            mWords = mWords + (mstat.topWords ?? [])
+            after(pace) { emit("monthNext") }
+        }
+    }
+    if name == "page" && page != "__loading__" && !done && running && pageHandled != month {
+        if page == nil {
+            emit("pageFailed")
+        } else if page.from == nil || page.from == monthStarts[month] {
+            pageHandled = month
+            let items = page.items ?? []
+            if count(items) > 0 {
+                acc = acc + items
+                sampledMonths += 1
+            }
+            after(pace) { emit("pageNext") }
+        }
+    }
+}
+
+component MediaChip(icon, n, label) {
+    if n > 0 {
+        Text("\(icon) \(formatNumber(n)) \(label)").font(.body).padding(h: 10, v: 6).background(.accent, opacity: 0.1).cornerRadius(10)
+    }
+}
+
+component Fact(icon, text) {
+    HStack(spacing: 10, alignment: .top) {
+        Text(icon).font(size: 16).frame(width: 22)
+        Text(text).font(.body).color(.text).lineLimit(2)
+    }
+}
+
+component Big(value, caption) {
+    VStack(spacing: 2, alignment: .leading) {
+        Text(value).font(size: 22, weight: .bold, design: .rounded).color(.text).monospaced("digits")
+        Text(caption).font(.caption).color(.secondary).lineLimit(2)
+    }.grow(1)
+}
+
+component Duel(caption, left, right, leftText, rightText) {
+    VStack(spacing: 6, alignment: .leading) {
+        Text(caption).font(.caption).color(.secondary)
+        HStack(spacing: 2) {
+            Rect().fill(.accent).frame(width: max(4, round(268 * left / max(1, left + right))), height: 10).cornerRadius(topLeading: 5, bottomLeading: 5)
+            Rect().fill(.orange).frame(width: max(4, round(268 * right / max(1, left + right))), height: 10).cornerRadius(topTrailing: 5, bottomTrailing: 5)
+        }
+        HStack {
+            Text(leftText).font(.caption).color(.accent)
+            Spacer()
+            Text(rightText).font(.caption).color(.orange)
+        }
+    }
+}
+
+component Bars(values, labels, barWidth) {
+    let peak = max(1, reduce(values, 0, (a, v) => (v ?? 0) > a ? (v ?? 0) : a))
+    VStack(spacing: 4, alignment: .leading) {
+        HStack(spacing: 2, alignment: .bottom) {
+            for v, i in slice(values, 0, 24) key i {
+                Rect().fill((v ?? 0) == peak ? .accent : "accent@0.35").frame(width: barWidth, height: 4 + round(64 * (v ?? 0) / peak)).cornerRadius(topLeading: 3, topTrailing: 3).tooltip("\(labels[i] ?? str(i)): \(v ?? 0)")
+            }
+        }.frame(height: 68, alignment: .bottom)
+        if count(labels) > 0 {
+            HStack(spacing: 2) {
+                for l, i in slice(labels, 0, 24) key i {
+                    Text(l).font(size: 9).color(.secondary).frame(width: barWidth).textAlign(.center)
+                }
+            }
+        }
+    }
+}
+
+Screen {
+    let r = result
+    let months = monthCounts()
+    let total = yearTotal()
+    let ready = monthsReady()
+    SectionGap()
+    Header(text: "Итоги 2026").id("title")
+
+    if !done {
+        Card {
+            HStack(spacing: 8) {
+                Spinner().frame(width: 16, height: 16)
+                Text(context.peerId == nil ? "Откройте плагин из личного чата: ••• → Итоги года." : !running ? "Загружаю…" : "Читаю \(monthFull[month])\(tries > 0 ? " (повтор \(tries), жду ответа Telegram)" : "")… выборка \(count(acc)) сообщ.").font(.caption).color(.secondary).id("progress")
+            }.padding(h: 14, v: 12).fillWidth()
+        }
+    } else if failed || r == nil {
+        Card {
+            VStack(spacing: 8, alignment: .leading) {
+                Text(context.peerId == nil ? "Откройте плагин из личного чата: ••• → Итоги года." : (failed ? "Telegram не отдал сообщения этого чата. Проверьте право messages.read в Loom Developer." : "В этом чате нет сообщений за 2026 год.")).font(.body).color(.secondary).id("empty")
+                Text("debug · context: \(str(context)) · page: \(str(page)) · месяц: \(month) · выборка: \(count(acc))").font(size: 10).color(.secondary).selectable().lineLimit(8).id("debug")
+            }.padding(h: 14, v: 12).fillWidth()
+        }
+    } else {
+        let peak = peakMonth(months)
+        Card {
+            VStack(spacing: 12, alignment: .leading) {
+                Text("Вы и \(r.name)").font(.title).bold().lineLimit(1).id("who")
+                HStack(spacing: 12, alignment: .top) {
+                    VStack(spacing: 2, alignment: .leading) {
+                        Text(ready == 0 ? "…" : formatNumber(total)).font(size: 22, weight: .bold, design: .rounded).monospaced("digits").id("total")
+                        Text(ready < 12 ? (mDone ? "сообщений (\(ready)/12 мес., дальше не отдал)" : "сообщений (считаю: \(ready)/12 мес.)") : "сообщений за год").font(.caption).color(.secondary)
+                    }.grow(1)
+                    VStack(spacing: 2, alignment: .leading) {
+                        Text(ready == 0 ? "…" : formatNumber(round(total / max(1, ready * 30)))).font(size: 22, weight: .bold, design: .rounded).monospaced("digits").id("perday")
+                        Text("в среднем в день").font(.caption).color(.secondary)
+                    }.grow(1)
+                    VStack(spacing: 2, alignment: .leading) {
+                        Text(ready == 0 || peak == nil ? "…" : monthFull[peak]).font(size: 22, weight: .bold, design: .rounded).id("peak")
+                        Text("самый активный месяц").font(.caption).color(.secondary)
+                    }.grow(1)
+                }
+                Bars(values: months, labels: monthNames, barWidth: 20).id("months")
+            }.padding(h: 14, v: 12).fillWidth().gradient(colors: [color(.accent, opacity: 0.22), color(.purple, opacity: 0.12)], angle: 45).cornerRadius(12)
+        }
+
+        SectionGap()
+        Header(text: "Интересное")
+        Card {
+            VStack(spacing: 10, alignment: .leading) {
+                Fact(icon: "🌙", text: "\(r.night ?? 0)% сообщений — ночью, с 00 до 05")
+                Fact(icon: "❓", text: "\(r.questions ?? 0)% сообщений — вопросы")
+                Fact(icon: "😂", text: "\(r.laughs ?? 0)% сообщений — со смехом")
+                Fact(icon: "✍️", text: "Средняя длина сообщения: \(r.avgLen ?? 0) симв.")
+                if (r.longestLen ?? 0) > 0 {
+                    Fact(icon: "📜", text: "Самое длинное сообщение: \(formatNumber(r.longestLen)) симв., автор — \(r.longestMine ? "вы" : r.name)")
+                }
+                Text("По выборке: \(r.sample) сообщ.").font(size: 10).color(.secondary)
+            }.padding(h: 14, v: 12).fillWidth().id("facts")
+        }
+
+        SectionGap()
+        Header(text: "Кто больше")
+        Card {
+            VStack(spacing: 14, alignment: .leading) {
+                let exact = ready > 0 && total > 0
+                let myN = exact ? total - yearTheirs() : r.mine
+                let theirN = exact ? yearTheirs() : r.theirs
+                Duel(caption: exact ? "Сообщения (точно, \(ready)/12 мес.)" : "Сообщения (по выборке)", left: myN, right: theirN, leftText: "Вы · \(formatNumber(myN)) · \(pct(myN, myN + theirN))%", rightText: "\(r.name) · \(formatNumber(theirN))").id("duel.messages")
+                Duel(caption: "Символы", left: r.mineChars, right: r.theirsChars, leftText: "Вы · \(pct(r.mineChars, r.mineChars + r.theirsChars))%", rightText: "\(pct(r.theirsChars, r.mineChars + r.theirsChars))%").id("duel.chars")
+                Duel(caption: "Первым пишет после паузы больше 6 ч", left: r.myStarts, right: r.theirStarts, leftText: "Вы · \(r.myStarts)", rightText: "\(r.theirStarts)").id("duel.starts")
+                HStack(spacing: 12, alignment: .top) {
+                    Big(value: dur(r.myReply), caption: "вы отвечаете (медиана)").id("reply.mine")
+                    Big(value: dur(r.theirReply), caption: "\(r.name) отвечает").id("reply.theirs")
+                }
+            }.padding(h: 14, v: 12).fillWidth()
+        }
+
+        SectionGap()
+        Header(text: "Когда")
+        Card {
+            VStack(spacing: 14, alignment: .leading) {
+                Text("По дням недели").font(.caption).color(.secondary)
+                Bars(values: r.weekdays, labels: dayNames, barWidth: 36).id("weekdays")
+                Text("По часам").font(.caption).color(.secondary)
+                Bars(values: r.hours, labels: [], barWidth: 9).id("hours")
+                HStack {
+                    Text("00").font(size: 9).color(.secondary)
+                    Spacer()
+                    Text("12").font(size: 9).color(.secondary)
+                    Spacer()
+                    Text("23").font(size: 9).color(.secondary)
+                }.frame(width: 262)
+            }.padding(h: 14, v: 12).fillWidth()
+        }
+
+        let words = slice(yearWords(), 0, 20)
+        if count(words) > 0 {
+            let wmax = max(1, first(words).count ?? 1)
+            SectionGap()
+            Header(text: "О чём вы говорили")
+            Card {
+                VStack(spacing: 10, alignment: .leading) {
+                    Wrap(spacing: 6) {
+                        for w in slice(words, 0, 20) key w.word {
+                            Text(w.word).font(size: 11 + round(9 * w.count / wmax)).padding(h: 8, v: 4).background(.accent, opacity: 0.08 + 0.3 * w.count / wmax).color(.text).cornerRadius(10).tooltip("\(w.count) раз · нажмите, чтобы скрыть").cursor("pointingHand").onTap { store.set("wrapped.hiddenWords", hidden + [lower(w.word)]) }
+                        }
+                    }.id("words")
+                    HStack {
+                        Text("Нажмите на слово, чтобы скрыть его").font(.caption).color(.secondary)
+                        Spacer()
+                        if count(hidden) > 0 {
+                            Text("Вернуть скрытые (\(count(hidden)))").font(.caption).color(.accent).cursor("pointingHand").onTap { store.set("wrapped.hiddenWords", []) }.id("unhide")
+                        }
+                    }
+                }.padding(h: 14, v: 12).fillWidth()
+            }
+        }
+
+        let myCalls = yearCalls()
+        if count(myCalls) > 0 {
+            let talked = reduce(myCalls, 0, (a, c) => a + (c.duration ?? 0))
+            SectionGap()
+            Header(text: "Звонки")
+            Card {
+                HStack(spacing: 12, alignment: .top) {
+                    Big(value: "\(count(myCalls))", caption: "звонков")
+                    Big(value: dur(talked), caption: "разговора")
+                    Big(value: "\(count(filter(myCalls, c => c.discardReason == "missed")))", caption: "пропущено")
+                }.padding(h: 14, v: 12).fillWidth().id("calls")
+            }
+        }
+
+        if media != "__loading__" && media != nil {
+            SectionGap()
+            Header(text: "Чем делились (за всё время)")
+            Card {
+                Wrap(spacing: 8) {
+                    MediaChip(icon: "📷", n: media.photos ?? 0, label: "фото")
+                    MediaChip(icon: "🎬", n: media.videos ?? 0, label: "видео")
+                    MediaChip(icon: "📎", n: media.files ?? 0, label: "файлов")
+                    MediaChip(icon: "🔗", n: media.links ?? 0, label: "ссылок")
+                    MediaChip(icon: "🎤", n: media.voice ?? 0, label: "голосовых")
+                }.padding(h: 14, v: 12).fillWidth().id("media")
+            }
+        }
+
+        SectionGap()
+        Header(text: "Итоги текстом")
+        Card {
+            VStack(spacing: 6, alignment: .leading) {
+                Text(summaryText(r, total, peak)).font(.body).color(.text).selectable().id("summary")
+                Text("Выделите текст и нажмите ⌘C, чтобы отправить его собеседнику").font(.caption).color(.secondary)
+            }.padding(h: 14, v: 12).fillWidth()
+        }
+
+        let agoItems = ago == "__loading__" || ago == nil ? [] : sortBy(ago.items ?? [], m => ts(m))
+        if agoFrom != nil && count(agoItems) > 0 {
+            SectionGap()
+            Header(text: "Год назад в этот день")
+            Card {
+                VStack(spacing: 8, alignment: .leading) {
+                    for m in slice(agoItems, 0, 6) key m.id {
+                        HStack(spacing: 8, alignment: .top) {
+                            Text(formatDate(ts(m), "time")).font(.caption).color(.secondary).monospaced("digits").frame(width: 40)
+                            Text((m.text ?? "") == "" ? "📎 вложение" : m.text).font(.body).color(m.isIncoming ? .text : .accent).lineLimit(2)
+                        }
+                    }
+                }.padding(h: 14, v: 12).fillWidth().id("ago")
+            }
+        }
+
+        Footer(text: "\(fromCache ? "Сохранённые итоги. " : "")Всего и по месяцам — счёт Telegram по истории, загруженной на этот Mac. Остальное — по выборке \(formatNumber(r.sample)) сообщ. из \(sampledMonths) мес\(stoppedEarly ? " (часть месяцев Telegram не отдал)" : ""). Слова — топ каждого месяца, звонки — \(callsDone ? "за весь год" : "догружаются").")
+        if mDone {
+            Button("Пересчитать") { recompute() }.id("recompute").padding(h: 20)
+        }
+    }
+}
